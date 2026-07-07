@@ -1,0 +1,35 @@
+# ============================================================================
+# .gitignore — SoberanIA UFPI
+# ============================================================================
+
+# ---- Segredos: NUNCA subir o .env com as chaves reais ----------------------
+.env
+.env.local
+*.env
+!.env.example                 # o modelo (com chaves mascaradas) PODE ir ao GitHub
+
+# ---- Documentos institucionais (não republicar os PDFs) --------------------
+data/documentos/*.pdf
+data/documentos/*.PDF
+
+# ---- Base vetorial gerada localmente ---------------------------------------
+data/chroma_db/*
+!data/chroma_db/.gitkeep
+
+# ---- Python ----------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+.ipynb_checkpoints/
+
+# ---- Modelos baixados pelo sentence-transformers / caches ------------------
+.cache/
+*.log
+
+# ---- Sistema operacional / editores ----------------------------------------
+.DS_Store
+.idea/
+.vscode/

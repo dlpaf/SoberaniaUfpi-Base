@@ -1,0 +1,10 @@
+# Dependências do SoberanIA UFPI
+# Dica: use Python 3.10, 3.11 ou 3.12 (torch/sentence-transformers ainda podem
+# não ter wheels prontos para versões muito novas, como 3.13/3.14).
+
+python-dotenv>=1.0.0        # leitura do arquivo .env
+pypdf>=4.0.0                # extração de texto dos PDFs
+chromadb>=0.5.0             # vector store persistido localmente
+sentence-transformers>=2.7.0  # embeddings locais multilíngues
+openai>=1.30.0             # cliente usado para falar com o OpenRouter
+langfuse>=4.0.0            # observabilidade / tracing (SDK v4)
