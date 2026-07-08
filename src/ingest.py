@@ -14,6 +14,7 @@ import uuid
 from pypdf import PdfReader
 
 from src import config
+from src.embeddings import get_embedder
 from src.retrieval import get_collection
 
 log = config.get_logger("ingest")
@@ -189,12 +190,14 @@ def ingerir(reset=True):
             log.warning("'%s': nenhum chunk gerado.", pdf.name)
             continue
 
-        # Indexa em lote. O Chroma calcula os embeddings automaticamente usando a
-        # embedding_function configurada na coleção.
+        # Indexa em lote. Os embeddings são calculados AQUI (não pelo Chroma)
+        # para aplicar o prefixo "passage:" que os modelos e5 exigem nos
+        # documentos (ver src/embeddings.py).
         colecao.add(
             ids=[c["id"] for c in chunks],
             documents=[c["texto"] for c in chunks],
             metadatas=[c["metadata"] for c in chunks],
+            embeddings=get_embedder().embed_documentos([c["texto"] for c in chunks]),
         )
         log.info("  -> %d chunks indexados.", len(chunks))
         total_chunks += len(chunks)

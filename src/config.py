@@ -29,8 +29,10 @@ CHROMA_DIR = BASE_DIR / "data" / "chroma_db"         # base vetorial persistida
 #             enviar os documentos institucionais para fora).
 # "openai" -> usa a API da OpenAI (apenas para comparação futura; exige chave).
 EMBEDDING_BACKEND = os.getenv("EMBEDDING_BACKEND", "local").lower()
+# e5-large: retrieval multilíngue muito superior ao antigo paraphrase-mpnet
+# (exige os prefixos "query:"/"passage:", aplicados em src/embeddings.py).
 EMBEDDING_MODEL_LOCAL = os.getenv(
-    "EMBEDDING_MODEL_LOCAL", "paraphrase-multilingual-mpnet-base-v2"
+    "EMBEDDING_MODEL_LOCAL", "intfloat/multilingual-e5-large"
 )
 EMBEDDING_MODEL_OPENAI = os.getenv("EMBEDDING_MODEL_OPENAI", "text-embedding-3-small")
 
@@ -43,7 +45,9 @@ CHUNK_OVERLAP = int(os.getenv("CHUNK_OVERLAP", "200"))  # sobreposição entre c
 # ---------------------------------------------------------------------------
 # Retrieval (busca)
 # ---------------------------------------------------------------------------
-TOP_K = int(os.getenv("TOP_K", "5"))
+# 8 chunks: com a busca híbrida, a resposta certa às vezes chega nas posições
+# 6-8; o custo extra de contexto é irrisório perto do ganho de recall.
+TOP_K = int(os.getenv("TOP_K", "8"))
 COLLECTION_NAME = os.getenv("COLLECTION_NAME", "resolucoes_ufpi")
 
 # ---------------------------------------------------------------------------

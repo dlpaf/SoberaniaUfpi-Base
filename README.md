@@ -21,8 +21,8 @@ sem servidor próprio.
 PDFs (data/documentos)
    │  ingest.py  → extrai texto, quebra por artigos (chunking + overlap)
    ▼
-ChromaDB (data/chroma_db)   ← embeddings locais (sentence-transformers)
-   │  retrieval.py → busca top-k trechos mais relevantes
+ChromaDB (data/chroma_db)   ← embeddings locais (multilingual-e5-large)
+   │  retrieval.py → busca HÍBRIDA: vetorial + BM25, fusão RRF, top-k trechos
    ▼
 generation.py → prompt (system + contexto) → OpenRouter → resposta citando fontes
    │
@@ -230,7 +230,42 @@ estimado e latência lado a lado.
 > Para testes reproduzíveis, prefira o grupo `baratos` (fração de centavo por
 > pergunta).
 
-### 4.6 Ver no Langfuse
+### 4.6 Interface web de chat (frontend de testes)
+
+Além do CLI, há uma interface de chat no navegador (estilo ChatGPT/Claude) para
+testar o RAG manualmente: mostra o **modelo que respondeu** cada mensagem
+(badge no topo + rodapé da mensagem) e as **métricas** por resposta (latência,
+tokens e custo estimado). Cada pergunta gera um trace no Langfuse, igual ao CLI.
+
+São **2 comandos**, em **2 terminais** (ambos a partir da raiz do projeto):
+
+```bash
+# Terminal 1 — backend (API FastAPI na porta 8000)
+source .venv/bin/activate
+uvicorn src.api:app --reload --port 8000
+```
+
+```bash
+# Terminal 2 — frontend (arquivos estáticos na porta 5500)
+python3 -m http.server 5500 --directory frontend
+```
+
+Depois abra **http://localhost:5500** no navegador e pergunte à vontade.
+
+Observações:
+
+- **Troca de modelo sem reiniciar nada**: use o dropdown no topo do chat — a
+  seleção vale para a próxima pergunta (o catálogo vem de `src/models.py`).
+  Sem seleção, o backend usa o padrão de `src/meu_modelo.py`. Para testar um
+  modelo fora do catálogo, adicione o id em `src/models.py` (o `--reload`
+  aplica na hora) ou chame `POST /chat` com o campo `modelo` pelo Swagger.
+- O histórico do chat **não persiste**: recarregar a página zera a conversa
+  (é proposital, é só uma ferramenta de testes).
+- A API tem documentação automática em http://localhost:8000/docs (Swagger),
+  útil para testar o endpoint sem o frontend.
+- Se aparecer "API offline" no topo, o backend não está rodando (Terminal 1).
+
+### 4.7 Ver no Langfuse
 
 Abra https://cloud.langfuse.com → seu projeto → **Tracing**. Cada pergunta é um
 trace com os spans `retrieval` (chunks + scores) e `generation` (prompt,
@@ -249,7 +284,10 @@ openrouter-demo/
 │   ├── retrieval.py        # busca top-k no ChromaDB
 │   ├── generation.py       # chamada ao OpenRouter + prompt anti-alucinação
 │   ├── observability.py    # integração com Langfuse (funciona sem, se faltar chave)
-│   └── main.py             # CLI (ingestão, pergunta única, comparação)
+│   ├── main.py             # CLI (ingestão, pergunta única, comparação)
+│   └── api.py              # API HTTP (FastAPI) que expõe o RAG para o frontend
+├── frontend/
+│   └── index.html          # chat web de testes (HTML + JS puro, sem build)
 ├── data/
 │   ├── documentos/         # PDFs de entrada (ignorados pelo Git)
 │   └── chroma_db/          # base vetorial persistida (ignorada pelo Git)
@@ -267,9 +305,15 @@ openrouter-demo/
 | Variável | Padrão | Descrição |
 |----------|--------|-----------|
 | `EMBEDDING_BACKEND` | `local` | `local` (sentence-transformers) ou `openai` |
-| `EMBEDDING_MODEL_LOCAL` | `paraphrase-multilingual-mpnet-base-v2` | modelo multilíngue (PT-BR) |
+| `EMBEDDING_MODEL_LOCAL` | `intfloat/multilingual-e5-large` | modelo multilíngue (PT-BR) |
 | `CHUNK_SIZE` / `CHUNK_OVERLAP` | `1200` / `200` | tamanho e sobreposição dos chunks |
-| `TOP_K` | `5` | trechos recuperados por pergunta |
+| `TOP_K` | `8` | trechos recuperados por pergunta |
+
+> **Trocou o modelo de embeddings (ou atualizou o projeto)?** Rode a ingestão de
+> novo (`python -m src.main --ingerir`): os vetores da base precisam ser
+> recalculados com o mesmo modelo usado na busca. A busca é **híbrida**
+> (vetorial + BM25 com fusão RRF, ver `src/retrieval.py`) — a parte lexical
+> garante termos exatos do domínio, como "stricto sensu" ou números de artigo.
 | `DEFAULT_MODEL` | `meta-llama/llama-3.3-70b-instruct` | modelo de geração padrão |
 | `FREE_MODEL` | `...:free` | modelo gratuito para testes sem custo |
 
