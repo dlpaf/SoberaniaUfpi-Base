@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SoberanIA UFPI — Chat de testes</title>
+  <style>
+    /* ---------- Layout geral (estilo ChatGPT/Claude: histórico acima, input embaixo) ---------- */
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --fundo: #f4f5f7;
+      --borda: #e0e2e8;
+      --texto: #1f2430;
+      --texto-suave: #7a8194;
+      --azul: #2f5db3;       /* cor institucional aproximada */
+      --bolha-user: #2f5db3;
+      --bolha-bot: #ffffff;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--fundo);
+      color: var(--texto);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ---------- Cabeçalho: título + badge do modelo + dropdown (futuro) ---------- */
+    header {
+      background: #fff;
+      border-bottom: 1px solid var(--borda);
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    header h1 { font-size: 1.05rem; font-weight: 700; }
+    header h1 span { color: var(--azul); }
+
+    /* Badge com o modelo em uso (atualizado a cada resposta) */
+    #badge-modelo {
+      font-size: 0.78rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      background: #eef3fc;
+      color: var(--azul);
+      border: 1px solid #cddcf5;
+      border-radius: 999px;
+      padding: 4px 12px;
+    }
+
+    #seletor-modelo {
+      margin-left: auto;
+      font-size: 0.82rem;
+      padding: 5px 8px;
+      border: 1px solid var(--borda);
+      border-radius: 8px;
+      color: var(--texto-suave);
+      background: #fafafa;
+    }
+
+    /* ---------- Área de mensagens ---------- */
+    #mensagens {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      max-width: 860px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .msg { max-width: 78%; display: flex; flex-direction: column; gap: 4px; }
+    .msg.user { align-self: flex-end; align-items: flex-end; }
+    .msg.bot  { align-self: flex-start; align-items: flex-start; }
+
+    .bolha {
+      padding: 10px 14px;
+      border-radius: 14px;
+      line-height: 1.5;
+      font-size: 0.94rem;
+      white-space: pre-wrap;      /* preserva quebras de linha da resposta */
+      word-wrap: break-word;
+    }
+    .msg.user .bolha { background: var(--bolha-user); color: #fff; border-bottom-right-radius: 4px; }
+    .msg.bot  .bolha { background: var(--bolha-bot); border: 1px solid var(--borda); border-bottom-left-radius: 4px; }
+    .msg.erro .bolha { background: #fdecec; border-color: #f3bcbc; color: #8c2f2f; }
+
+    /* Rodapé discreto da mensagem: modelo + métricas (tempo, tokens, custo) */
+    .meta {
+      font-size: 0.72rem;
+      color: var(--texto-suave);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      padding: 0 4px;
+    }
+
+    /* Indicador "pensando..." */
+    .digitando { color: var(--texto-suave); font-style: italic; }
+
+    /* ---------- Barra de input fixa embaixo ---------- */
+    #barra-input {
+      background: #fff;
+      border-top: 1px solid var(--borda);
+      padding: 12px 16px 16px;
+    }
+    #form-chat {
+      max-width: 860px;
+      margin: 0 auto;
+      display: flex;
+      gap: 8px;
+    }
+    #input-pergunta {
+      flex: 1;
+      padding: 12px 14px;
+      font-size: 0.95rem;
+      border: 1px solid var(--borda);
+      border-radius: 12px;
+      outline: none;
+      font-family: inherit;
+    }
+    #input-pergunta:focus { border-color: var(--azul); }
+    #btn-enviar {
+      padding: 0 20px;
+      font-size: 0.95rem;
+      border: none;
+      border-radius: 12px;
+      background: var(--azul);
+      color: #fff;
+      cursor: pointer;
+    }
+    #btn-enviar:disabled { background: #a9bad9; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>Soberan<span>IA</span> UFPI — chat de testes</h1>
+    <!-- Badge do modelo em uso: preenchido pelo GET /info e atualizado a cada resposta -->
+    <span id="badge-modelo">carregando modelo…</span>
+
+    <!--
+      SELEÇÃO DE MODELO (FUTURO): o dropdown abaixo já é populado com o catálogo
+      vindo de GET /info, mas fica DESABILITADO por enquanto.
+      Para ativar a troca de modelo:
+        1. remova o atributo "disabled" abaixo;
+        2. em enviarPergunta(), inclua no body do fetch:
+             modelo: document.getElementById('seletor-modelo').value
+           (o endpoint POST /chat já aceita o campo "modelo" — apelido ou id).
+    -->
+    <select id="seletor-modelo" disabled title="Seleção de modelo (em breve)">
+      <option>modelo fixo (em breve: seleção)</option>
+    </select>
+  </header>
+
+  <main id="mensagens">
+    <div class="msg bot">
+      <div class="bolha">Olá! Sou o assistente de testes do SoberanIA UFPI. Pergunte algo sobre as resoluções da UFPI (ex.: "Qual a carga horária mínima de um curso lato sensu?").</div>
+    </div>
+  </main>
+
+  <div id="barra-input">
+    <form id="form-chat">
+      <input id="input-pergunta" type="text" autocomplete="off"
+             placeholder="Digite sua pergunta sobre as resoluções da UFPI…" />
+      <button id="btn-enviar" type="submit">Enviar</button>
+    </form>
+  </div>
+
+  <script>
+    // URL da API (backend FastAPI). Ajuste a porta se rodar o uvicorn em outra.
+    const API_URL = "http://localhost:8000";
+
+    const mensagens = document.getElementById("mensagens");
+    const form = document.getElementById("form-chat");
+    const input = document.getElementById("input-pergunta");
+    const botao = document.getElementById("btn-enviar");
+    const badge = document.getElementById("badge-modelo");
+    const seletor = document.getElementById("seletor-modelo");
+
+    // ------------------------------------------------------------------
+    // Ao carregar a página: busca o modelo padrão e o catálogo (GET /info)
+    // para preencher o badge e o dropdown (ainda desabilitado).
+    // ------------------------------------------------------------------
+    async function carregarInfo() {
+      try {
+        const resp = await fetch(`${API_URL}/info`);
+        const info = await resp.json();
+        badge.textContent = info.modelo_padrao;
+
+        // Popula o dropdown com o catálogo, deixando o padrão selecionado.
+        seletor.innerHTML = "";
+        for (const m of info.modelos) {
+          const opt = document.createElement("option");
+          opt.value = m.apelido;
+          opt.textContent = `${m.id} — ${m.descricao}`;
+          if (m.id === info.modelo_padrao) opt.selected = true;
+          seletor.appendChild(opt);
+        }
+      } catch {
+        badge.textContent = "API offline — suba o backend (uvicorn src.api:app)";
+        // O backend pode estar subindo ainda: tenta de novo em alguns segundos.
+        setTimeout(carregarInfo, 5000);
+      }
+    }
+    carregarInfo();
+
+    // ------------------------------------------------------------------
+    // Helpers de renderização das mensagens
+    // ------------------------------------------------------------------
+    function adicionarMensagem(papel, texto, meta = null) {
+      const div = document.createElement("div");
+      div.className = `msg ${papel}`;
+
+      const bolha = document.createElement("div");
+      bolha.className = "bolha";
+      bolha.textContent = texto;   // textContent evita injeção de HTML
+      div.appendChild(bolha);
+
+      if (meta) {
+        const rodape = document.createElement("div");
+        rodape.className = "meta";
+        rodape.textContent = meta;
+        rodape.title = "Métricas desta resposta (o trace completo está no Langfuse)";
+        div.appendChild(rodape);
+      }
+
+      mensagens.appendChild(div);
+      mensagens.scrollTop = mensagens.scrollHeight;
+      return div;
+    }
+
+    // Monta a linha discreta de métricas: modelo | tempo | tokens | custo
+    function formatarMetricas(modelo, m) {
+      const partes = [modelo];
+      if (m.latencia_s != null) partes.push(`${m.latencia_s.toFixed(1)}s`);
+      if (m.total_tokens != null) partes.push(`${m.total_tokens} tokens`);
+      if (m.custo_usd != null) partes.push(`$${m.custo_usd.toFixed(6)}`);
+      return partes.join("  ·  ");
+    }
+
+    // ------------------------------------------------------------------
+    // Envio da pergunta ao backend (POST /chat)
+    // ------------------------------------------------------------------
+    async function enviarPergunta(pergunta) {
+      adicionarMensagem("user", pergunta);
+      const aguardando = adicionarMensagem("bot", "Pensando…");
+      aguardando.querySelector(".bolha").classList.add("digitando");
+
+      input.value = "";
+      input.disabled = true;
+      botao.disabled = true;
+
+      try {
+        const resp = await fetch(`${API_URL}/chat`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          // FUTURO (seleção de modelo): adicionar aqui
+          //   modelo: seletor.value
+          body: JSON.stringify({ pergunta }),
+        });
+
+        const dados = await resp.json();
+        aguardando.remove();
+
+        if (!resp.ok) {
+          // FastAPI devolve o erro no campo "detail" (ex.: 429 dos modelos :free)
+          let msg = dados.detail || "Erro desconhecido na API.";
+          if (msg.includes("429")) {
+            // Caso comum: modelos :free têm limite compartilhado no OpenRouter.
+            const espera = msg.match(/retry_after_seconds': (\d+)/);
+            msg = "O modelo gratuito está com limite de requisições (erro 429). " +
+                  `Tente de novo em ${espera ? espera[1] : "alguns"} segundos, ` +
+                  'ou troque para um modelo pago barato em src/meu_modelo.py (ex.: MODELO = "deepseek").';
+          }
+          adicionarMensagem("erro", `⚠️ ${msg}`);
+          // Se a API respondeu (mesmo com erro), ela está online: atualiza o badge.
+          carregarInfo();
+          return;
+        }
+
+        adicionarMensagem("bot", dados.resposta,
+                          formatarMetricas(dados.modelo, dados.metricas));
+        badge.textContent = dados.modelo;   // badge sempre reflete quem respondeu
+      } catch {
+        aguardando.remove();
+        adicionarMensagem("erro",
+          "⚠️ Não consegui falar com a API. O backend está rodando? " +
+          "(uvicorn src.api:app --reload --port 8000)");
+      } finally {
+        input.disabled = false;
+        botao.disabled = false;
+        input.focus();
+      }
+    }
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const pergunta = input.value.trim();
+      if (pergunta) enviarPergunta(pergunta);
+    });
+
+    input.focus();
+  </script>
+</body>
+</html>

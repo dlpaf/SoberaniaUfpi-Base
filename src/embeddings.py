@@ -1,41 +1,79 @@
 """
-Função de embeddings compartilhada entre ingestão e busca.
+Embeddings compartilhados entre ingestão e busca.
 
-Usamos a abstração de "embedding function" do próprio ChromaDB: assim, ao criar
-a coleção com uma dessas funções, o Chroma calcula os vetores automaticamente
-tanto na hora de indexar (add) quanto na hora de perguntar (query), garantindo
-que os dois lados usem exatamente o mesmo modelo.
+Calculamos os vetores EXPLICITAMENTE (em vez de registrar uma embedding_function
+na coleção do Chroma) porque os modelos da família e5 — usados aqui por terem
+retrieval multilíngue muito superior — foram treinados com prefixos diferentes
+para cada lado: "passage: " no documento indexado e "query: " na consulta.
+A embedding_function do Chroma é uma só para os dois lados e não permite isso.
 """
 
 from src import config
 
 log = config.get_logger("embeddings")
 
+# Cache do embedder: o modelo é pesado, carrega uma vez por processo.
+_embedder_cache = None
 
-def get_embedding_function():
-    """
-    Devolve a função de embeddings de acordo com EMBEDDING_BACKEND.
 
-    - "local" (padrão): sentence-transformers, modelo multilíngue rodando na sua
-      máquina. Sem custo e sem enviar os documentos para fora.
-    - "openai": usa a API da OpenAI (apenas para comparação; exige OPENAI_API_KEY).
-    """
-    # Import tardio: só carrega as dependências pesadas quando realmente usadas.
-    from chromadb.utils import embedding_functions
+class _EmbedderLocal:
+    """sentence-transformers rodando na máquina (sem custo, documentos não saem daqui)."""
 
-    if config.EMBEDDING_BACKEND == "openai":
-        if not config.OPENAI_API_KEY:
-            raise RuntimeError(
-                "EMBEDDING_BACKEND=openai exige a variável OPENAI_API_KEY no .env"
-            )
+    def __init__(self, model_name):
+        from sentence_transformers import SentenceTransformer
+
+        log.info("Carregando modelo de embeddings local: %s", model_name)
+        self._model = SentenceTransformer(model_name)
+
+        # Prefixos exigidos pela família e5. Para outros modelos, ficam vazios.
+        eh_e5 = "e5" in model_name.lower()
+        self._prefixo_doc = "passage: " if eh_e5 else ""
+        self._prefixo_query = "query: " if eh_e5 else ""
+
+    def embed_documentos(self, textos):
+        vetores = self._model.encode(
+            [self._prefixo_doc + t for t in textos],
+            normalize_embeddings=True,
+            show_progress_bar=False,
+        )
+        return vetores.tolist()
+
+    def embed_query(self, texto):
+        vetor = self._model.encode(
+            [self._prefixo_query + texto], normalize_embeddings=True
+        )
+        return vetor[0].tolist()
+
+
+class _EmbedderOpenAI:
+    """Embeddings via API da OpenAI (apenas para comparação; exige OPENAI_API_KEY)."""
+
+    def __init__(self):
+        from chromadb.utils import embedding_functions
+
         log.info("Embeddings via API OpenAI: %s", config.EMBEDDING_MODEL_OPENAI)
-        return embedding_functions.OpenAIEmbeddingFunction(
+        self._ef = embedding_functions.OpenAIEmbeddingFunction(
             api_key=config.OPENAI_API_KEY,
             model_name=config.EMBEDDING_MODEL_OPENAI,
         )
 
-    # Backend padrão: local com sentence-transformers.
-    log.info("Embeddings locais (sentence-transformers): %s", config.EMBEDDING_MODEL_LOCAL)
-    return embedding_functions.SentenceTransformerEmbeddingFunction(
-        model_name=config.EMBEDDING_MODEL_LOCAL
-    )
+    def embed_documentos(self, textos):
+        return self._ef(textos)
+
+    def embed_query(self, texto):
+        return self._ef([texto])[0]
+
+
+def get_embedder():
+    """Devolve o embedder configurado (cacheado), conforme EMBEDDING_BACKEND."""
+    global _embedder_cache
+    if _embedder_cache is None:
+        if config.EMBEDDING_BACKEND == "openai":
+            if not config.OPENAI_API_KEY:
+                raise RuntimeError(
+                    "EMBEDDING_BACKEND=openai exige a variável OPENAI_API_KEY no .env"
+                )
+            _embedder_cache = _EmbedderOpenAI()
+        else:
+            _embedder_cache = _EmbedderLocal(config.EMBEDDING_MODEL_LOCAL)
+    return _embedder_cache

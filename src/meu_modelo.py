@@ -6,7 +6,7 @@
 #   (Não precisa mexer em mais nada nem passar --modelo na linha de comando.)
 # =============================================================================
 
-MODELO = "llama-free"
+MODELO = "openai/gpt-4o-mini"
 
 # =============================================================================
 #   OPÇÕES DISPONÍVEIS (copie um apelido para a linha MODELO acima)
