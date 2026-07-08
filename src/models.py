@@ -34,6 +34,7 @@ MODELOS = {
     "gpt-mini":      ("openai/gpt-4o-mini",                  "barato", "GPT-4o mini  (in$0.15/out$0.60)"),
     "deepseek":      ("deepseek/deepseek-chat",              "barato", "DeepSeek V3  (in$0.20/out$0.80)"),
     "deepseek-v32":  ("deepseek/deepseek-v3.2",              "barato", "DeepSeek V3.2  (in$0.23/out$0.34)"),
+    "deepseek-v4":   ("deepseek/deepseek-v4-flash",          "barato", "DeepSeek V4 Flash  (in$0.09/out$0.18)"),
 
     # ---- Top (mais caros) — referência de qualidade ----------------------------
     "haiku":         ("anthropic/claude-haiku-4.5",   "top", "Claude Haiku 4.5  (in$1/out$5)"),

@@ -61,9 +61,8 @@ app.add_middleware(
 # ---------------------------------------------------------------------------
 class ChatRequest(BaseModel):
     pergunta: str = Field(..., min_length=1, description="Pergunta do usuário.")
-    # Campo já aceito pela API para a FUTURA seleção de modelo pelo frontend.
-    # Enquanto o dropdown estiver desabilitado, ele vem vazio e usamos o modelo
-    # definido em src/meu_modelo.py (mesmo comportamento do CLI).
+    # Modelo escolhido no dropdown do frontend (apelido de src/models.py ou id
+    # completo do OpenRouter). Se vier vazio, usamos o padrão de src/meu_modelo.py.
     modelo: str | None = Field(None, description="Apelido ou id OpenRouter (opcional).")
     tipo: str = Field("geral", description="Tipo da pergunta (metadado no Langfuse).")
 

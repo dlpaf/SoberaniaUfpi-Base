@@ -254,10 +254,11 @@ Depois abra **http://localhost:5500** no navegador e pergunte à vontade.
 
 Observações:
 
-- O backend usa o modelo definido em `src/meu_modelo.py` (o mesmo do CLI). O
-  dropdown de seleção de modelo já aparece no topo do chat, mas está
-  **desabilitado por enquanto** — a troca de modelo pela interface é um
-  próximo passo (o endpoint `POST /chat` já aceita o campo `modelo`).
+- **Troca de modelo sem reiniciar nada**: use o dropdown no topo do chat — a
+  seleção vale para a próxima pergunta (o catálogo vem de `src/models.py`).
+  Sem seleção, o backend usa o padrão de `src/meu_modelo.py`. Para testar um
+  modelo fora do catálogo, adicione o id em `src/models.py` (o `--reload`
+  aplica na hora) ou chame `POST /chat` com o campo `modelo` pelo Swagger.
 - O histórico do chat **não persiste**: recarregar a página zera a conversa
   (é proposital, é só uma ferramenta de testes).
 - A API tem documentação automática em http://localhost:8000/docs (Swagger),

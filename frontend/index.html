@@ -143,16 +143,11 @@
     <span id="badge-modelo">carregando modelo…</span>
 
     <!--
-      SELEÇÃO DE MODELO (FUTURO): o dropdown abaixo já é populado com o catálogo
-      vindo de GET /info, mas fica DESABILITADO por enquanto.
-      Para ativar a troca de modelo:
-        1. remova o atributo "disabled" abaixo;
-        2. em enviarPergunta(), inclua no body do fetch:
-             modelo: document.getElementById('seletor-modelo').value
-           (o endpoint POST /chat já aceita o campo "modelo" — apelido ou id).
+      SELEÇÃO DE MODELO: populado com o catálogo de GET /info (apelidos de
+      src/models.py). A troca vale para a PRÓXIMA pergunta — sem reiniciar nada.
     -->
-    <select id="seletor-modelo" disabled title="Seleção de modelo (em breve)">
-      <option>modelo fixo (em breve: seleção)</option>
+    <select id="seletor-modelo" title="Modelo usado na próxima pergunta">
+      <option>carregando modelos…</option>
     </select>
   </header>
 
@@ -258,9 +253,9 @@
         const resp = await fetch(`${API_URL}/chat`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          // FUTURO (seleção de modelo): adicionar aqui
-          //   modelo: seletor.value
-          body: JSON.stringify({ pergunta }),
+          // "modelo" = apelido/id escolhido no dropdown; se vazio, o backend
+          // usa o padrão de src/meu_modelo.py.
+          body: JSON.stringify({ pergunta, modelo: seletor.value || null }),
         });
 
         const dados = await resp.json();
